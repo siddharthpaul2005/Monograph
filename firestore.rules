@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidWriterProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'bio', 'portfolioName',
+          'portfolioUrl', 'avatarUrl', 'defaultTopic', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'bio', 'portfolioName',
+          'portfolioUrl', 'avatarUrl', 'defaultTopic', 'updatedAt'
+        ])
+        && data.uid is string && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.bio is string && data.bio.size() <= 320
+        && data.portfolioName is string && data.portfolioName.size() <= 80
+        && data.portfolioUrl is string && data.portfolioUrl.size() <= 240
+        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && data.defaultTopic is string && data.defaultTopic.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 6
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 32))
+        && (tags.size() <= 1 || (tags[1] is string && tags[1].size() <= 32))
+        && (tags.size() <= 2 || (tags[2] is string && tags[2].size() <= 32))
+        && (tags.size() <= 3 || (tags[3] is string && tags[3].size() <= 32))
+        && (tags.size() <= 4 || (tags[4] is string && tags[4].size() <= 32))
+        && (tags.size() <= 5 || (tags[5] is string && tags[5].size() <= 32));
+    }
+
+    function isValidBlocks(blocks) {
+      return blocks is list
+        && blocks.size() >= 1
+        && blocks.size() <= 300
+        && blocks[0] is map
+        && blocks[0].keys().hasAll(['id', 'type'])
+        && blocks[0].id is string && blocks[0].id.size() >= 1 && blocks[0].id.size() <= 64
+        && blocks[0].type is string && blocks[0].type in ['paragraph', 'heading2', 'heading3', 'quote', 'code', 'bulletList', 'numberedList', 'image', 'callout', 'divider'];
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll([
+          'authorId', 'authorName', 'title', 'subtitle', 'slug',
+          'excerpt', 'topic', 'tags', 'coverImageUrl', 'coverCaption',
+          'blocks', 'contentMarkdown', 'status', 'featured',
+          'wordCount', 'readingTimeMinutes', 'createdAt', 'updatedAt', 'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId', 'authorName', 'title', 'subtitle', 'slug',
+          'excerpt', 'topic', 'tags', 'coverImageUrl', 'coverCaption',
+          'blocks', 'contentMarkdown', 'status', 'featured',
+          'wordCount', 'readingTimeMinutes', 'createdAt', 'updatedAt', 'publishedAt'
+        ])
+        && data.authorId is string && isValidId(data.authorId) && data.authorId == request.auth.uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() <= 180
+        && data.subtitle is string && data.subtitle.size() <= 280
+        && data.slug is string && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]*$')
+        && data.excerpt is string && data.excerpt.size() <= 400
+        && data.topic is string && data.topic.size() <= 60
+        && isValidTags(data.tags)
+        && data.coverImageUrl is string && data.coverImageUrl.size() <= 500
+        && data.coverCaption is string && data.coverCaption.size() <= 200
+        && isValidBlocks(data.blocks)
+        && data.contentMarkdown is string && data.contentMarkdown.size() <= 50000
+        && data.status is string && data.status in ['draft', 'published']
+        && data.featured is bool
+        && (data.wordCount is int || data.wordCount is float) && data.wordCount >= 0 && data.wordCount <= 50000
+        && (data.readingTimeMinutes is int || data.readingTimeMinutes is float) && data.readingTimeMinutes >= 0 && data.readingTimeMinutes <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.publishedAt == null || data.publishedAt is timestamp);
+    }
+
+    // --- Collection: writers ---
+    match /writers/{writerId} {
+      allow get: if isValidId(writerId) && isOwner(writerId);
+      allow list: if false;
+      allow create: if isValidId(writerId)
+        && isOwner(writerId)
+        && isValidWriterProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(writerId)
+        && isOwner(writerId)
+        && isValidWriterProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'bio', 'portfolioName', 'portfolioUrl', 'avatarUrl', 'defaultTopic', 'updatedAt'
+        ]);
+      allow delete: if isValidId(writerId) && isOwner(writerId);
+    }
+
+    // --- Collection: posts ---
+    match /posts/{postId} {
+      allow get: if isValidId(postId)
+        && isSignedIn()
+        && existing().authorId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().authorId == request.auth.uid;
+
+      allow create: if isValidId(postId)
+        && isSignedIn()
+        && isValidPost(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().status == 'draft' && incoming().publishedAt == null) ||
+          (incoming().status == 'published' && incoming().publishedAt == request.time && incoming().title.size() >= 1 && incoming().slug.size() >= 1)
+        );
+
+      allow update: if isValidId(postId)
+        && isSignedIn()
+        && isValidPost(incoming())
+        && existing().authorId == request.auth.uid
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Save draft or published content edits without altering publication status
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName', 'title', 'subtitle', 'slug', 'excerpt',
+              'topic', 'tags', 'coverImageUrl', 'coverCaption',
+              'blocks', 'contentMarkdown', 'featured',
+              'wordCount', 'readingTimeMinutes', 'updatedAt'
+            ])
+            && incoming().status == existing().status
+            && incoming().publishedAt == existing().publishedAt
+          ) ||
+          // Action 2: Publish or Republish post
+          (
+            incoming().status == 'published'
+            && incoming().title.size() >= 1
+            && incoming().slug.size() >= 1
+            && (
+              (existing().publishedAt == null && incoming().publishedAt == request.time) ||
+              (existing().publishedAt != null && incoming().publishedAt == existing().publishedAt)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName', 'title', 'subtitle', 'slug', 'excerpt',
+              'topic', 'tags', 'coverImageUrl', 'coverCaption',
+              'blocks', 'contentMarkdown', 'status', 'featured',
+              'wordCount', 'readingTimeMinutes', 'updatedAt', 'publishedAt'
+            ])
+          ) ||
+          // Action 3: Unpublish back to draft
+          (
+            existing().status == 'published'
+            && incoming().status == 'draft'
+            && incoming().publishedAt == existing().publishedAt
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'featured', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Toggle featured flag
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['featured', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(postId)
+        && isSignedIn()
+        && existing().authorId == request.auth.uid;
+    }
+  }
+}

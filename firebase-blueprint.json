@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "WriterProfile": {
+      "title": "WriterProfile",
+      "description": "Author configuration and portfolio destination preferences for the writer studio.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the writer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public byline name for published articles.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short editorial author bio.",
+          "maxLength": 320
+        },
+        "portfolioName": {
+          "type": "string",
+          "description": "Name of the target portfolio website.",
+          "maxLength": 80
+        },
+        "portfolioUrl": {
+          "type": "string",
+          "description": "Base URL of the target portfolio website.",
+          "maxLength": 240
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Author portrait URL or bundled asset path.",
+          "maxLength": 500
+        },
+        "defaultTopic": {
+          "type": "string",
+          "description": "Default topic assigned to new drafts.",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "bio", "portfolioName", "portfolioUrl", "avatarUrl", "defaultTopic", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "A rich-block blog post or draft authored in the writer studio.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the post author.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Author display byline.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "description": "Article headline.",
+          "maxLength": 180
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Editorial deck or subtitle.",
+          "maxLength": 280
+        },
+        "slug": {
+          "type": "string",
+          "description": "URL-safe slug for the portfolio blog route.",
+          "maxLength": 140,
+          "pattern": "^[a-z0-9\\-]*$"
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Short summary for portfolio cards and SEO.",
+          "maxLength": 400
+        },
+        "topic": {
+          "type": "string",
+          "description": "Primary topic category for future topic bundling.",
+          "maxLength": 60
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 6 concise topic tags."
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "description": "Cover image URL or bundled editorial image path.",
+          "maxLength": 500
+        },
+        "coverCaption": {
+          "type": "string",
+          "description": "Optional credit or caption for the cover image.",
+          "maxLength": 200
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Ordered list of structured Medium-style editorial blocks."
+        },
+        "contentMarkdown": {
+          "type": "string",
+          "description": "Clean Markdown representation synced from blocks for portfolio publishing.",
+          "maxLength": 50000
+        },
+        "status": {
+          "type": "string",
+          "description": "Publication workflow state.",
+          "enum": ["draft", "published"]
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the post is pinned as featured in the portfolio feed."
+        },
+        "wordCount": {
+          "type": "number",
+          "description": "Total computed word count."
+        },
+        "readingTimeMinutes": {
+          "type": "number",
+          "description": "Estimated reading time in minutes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last edit."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first published, or null while draft."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "title",
+        "subtitle",
+        "slug",
+        "excerpt",
+        "topic",
+        "tags",
+        "coverImageUrl",
+        "coverCaption",
+        "blocks",
+        "contentMarkdown",
+        "status",
+        "featured",
+        "wordCount",
+        "readingTimeMinutes",
+        "createdAt",
+        "updatedAt",
+        "publishedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/writers/{writerId}": {
+      "schema": { "$ref": "#/entities/WriterProfile" },
+      "description": "Private writer studio profile keyed by Firebase Auth UID."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Author-owned blog drafts and published portfolio posts."
+    }
+  }
+}
