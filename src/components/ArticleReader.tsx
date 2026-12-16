@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Check, Copy, ImageOff } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { AUTHOR_AVATAR_PRESET, type BlogPost, type EditorBlock } from '../types/blog';
 import { sanitizeInlineHtml } from '../lib/sanitizeAndMarkdown';
+import { ResolvedImage } from './ResolvedImage';
 
 interface ArticleReaderProps {
   post: BlogPost;
@@ -10,7 +11,6 @@ interface ArticleReaderProps {
 
 export const ArticleReader: React.FC<ArticleReaderProps> = ({ post, authorAvatarUrl }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const displayDate = new Date(post.publishedAtMs || post.updatedAtMs).toLocaleDateString('en-US', {
     month: 'long',
@@ -171,20 +171,12 @@ export const ArticleReader: React.FC<ArticleReaderProps> = ({ post, authorAvatar
             : '';
         return (
           <figure key={block.id} className={`my-10 ${widthClass}`}>
-            {brokenImages[block.id] ? (
-              <div className="aspect-[16/9] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 flex flex-col items-center justify-center text-zinc-500 p-6">
-                <ImageOff className="w-6 h-6 mb-2" />
-                <span className="text-xs">{block.caption || 'Editorial figure unavailable'}</span>
-              </div>
-            ) : (
-              <img
-                src={block.url}
-                alt={block.caption || post.title || 'Article figure'}
-                referrerPolicy="no-referrer"
-                onError={() => setBrokenImages((prev) => ({ ...prev, [block.id]: true }))}
-                className="w-full rounded-xl object-cover max-h-[520px]"
-              />
-            )}
+            <ResolvedImage
+              src={block.url}
+              alt={block.caption || post.title || 'Article figure'}
+              fallbackText={block.caption || 'Editorial figure unavailable'}
+              className="w-full rounded-xl object-cover max-h-[520px]"
+            />
             {block.caption && (
               <figcaption className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
                 {block.caption}
@@ -249,20 +241,12 @@ export const ArticleReader: React.FC<ArticleReaderProps> = ({ post, authorAvatar
 
       {post.coverImageUrl && (
         <figure className="mb-12 sm:-mx-10">
-          {brokenImages['cover'] ? (
-            <div className="aspect-[16/9] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 flex flex-col items-center justify-center text-zinc-500 p-6">
-              <ImageOff className="w-6 h-6 mb-2" />
-              <span className="text-xs">{post.coverCaption || 'Cover visual unavailable'}</span>
-            </div>
-          ) : (
-            <img
-              src={post.coverImageUrl}
-              alt={post.coverCaption || post.title || 'Article cover'}
-              referrerPolicy="no-referrer"
-              onError={() => setBrokenImages((prev) => ({ ...prev, cover: true }))}
-              className="w-full aspect-[16/9] object-cover rounded-xl"
-            />
-          )}
+          <ResolvedImage
+            src={post.coverImageUrl}
+            alt={post.coverCaption || post.title || 'Article cover'}
+            fallbackText={post.coverCaption || 'Cover visual unavailable'}
+            className="w-full aspect-[16/9] object-cover rounded-xl"
+          />
           {post.coverCaption && (
             <figcaption className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
               {post.coverCaption}

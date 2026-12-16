@@ -44,7 +44,9 @@ export const LandingAuthView: React.FC<LandingAuthViewProps> = ({
             </button>
 
             {authError && (
-              <p className="text-xs text-red-600 dark:text-red-400">{authError}</p>
+              <div className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50/80 dark:bg-red-950/40 px-3.5 py-2.5 text-xs leading-relaxed text-red-700 dark:text-red-300 max-w-xl">
+                {authError}
+              </div>
             )}
 
             <p className="text-xs text-zinc-500 dark:text-zinc-400">

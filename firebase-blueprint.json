@@ -172,6 +172,47 @@
         "updatedAt",
         "publishedAt"
       ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Author-uploaded image or animated GIF asset stored for blog posts and covers.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the uploader.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Validated raster or GIF MIME type.",
+          "enum": ["image/png", "image/jpeg", "image/webp", "image/gif"]
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original sanitized filename.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Encoded data URL payload.",
+          "minLength": 24,
+          "maxLength": 920000
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Payload size in bytes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server upload timestamp."
+        }
+      },
+      "required": ["ownerId", "mimeType", "fileName", "dataUrl", "sizeBytes", "createdAt"]
     }
   },
   "firestore": {
@@ -182,6 +223,10 @@
     "/posts/{postId}": {
       "schema": { "$ref": "#/entities/Post" },
       "description": "Author-owned blog drafts and published portfolio posts."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Author-uploaded local pictures and animated GIFs referenced by media://<id>."
     }
   }
 }

@@ -118,7 +118,17 @@ function StudioShell() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Unable to sign in with Google');
+      const rawMsg = err instanceof Error ? err.message : 'Unable to sign in with Google';
+      if (rawMsg.includes('auth/unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setAuthError(
+          `Domain "${host}" is not authorized for Firebase sign-in yet. Add "${host}" under Authentication -> Settings -> Authorized domains in Firebase Console (project: gen-lang-client-0099589230).`
+        );
+      } else if (rawMsg.includes('auth/popup-blocked')) {
+        setAuthError('Sign-in popup was blocked by your browser. Allow popups for this site and try again.');
+      } else {
+        setAuthError(rawMsg);
+      }
     } finally {
       setSigningIn(false);
     }

@@ -19,6 +19,7 @@ import {
   type BlogPost,
   type WriterProfile,
 } from '../types/blog';
+import { ResolvedImage } from './ResolvedImage';
 
 interface StoriesDashboardProps {
   posts: BlogPost[];
@@ -453,10 +454,9 @@ export const StoriesDashboard: React.FC<StoriesDashboardProps> = ({
                       onClick={() => onOpenPost(post.id)}
                       className="w-full md:w-52 shrink-0 rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900"
                     >
-                      <img
+                      <ResolvedImage
                         src={post.coverImageUrl}
                         alt={post.title || 'Story cover'}
-                        referrerPolicy="no-referrer"
                         className="w-full aspect-[16/9] object-cover group-hover:scale-[1.02] transition-transform duration-200"
                       />
                     </button>

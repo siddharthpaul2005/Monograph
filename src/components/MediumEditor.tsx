@@ -51,10 +51,16 @@ import {
   savePostContent,
   unpublishPost,
 } from '../lib/postsService';
+import {
+  listRecentMedia,
+  type UploadedMediaAsset,
+} from '../lib/mediaService';
 import { EditableInlineText } from './EditableInlineText';
 import { FloatingFormatBar } from './FloatingFormatBar';
 import { ArticleReader } from './ArticleReader';
 import { PublishModal } from './PublishModal';
+import { ResolvedImage } from './ResolvedImage';
+import { MediaUploadZone } from './MediaUploadZone';
 
 interface MediumEditorProps {
   post: BlogPost;
@@ -79,7 +85,7 @@ const BLOCK_CATALOG: Array<{
   { type: 'bulletList', label: 'Bulleted List', hint: '-', icon: List },
   { type: 'numberedList', label: 'Numbered List', hint: '1.', icon: ListOrdered },
   { type: 'code', label: 'Code Block', hint: '```', icon: Code2 },
-  { type: 'image', label: 'Image', hint: 'URL', icon: ImageIcon },
+  { type: 'image', label: 'Picture or GIF', hint: 'Upload', icon: ImageIcon },
   { type: 'callout', label: 'Editorial Note', hint: 'Note', icon: StickyNote },
   { type: 'divider', label: 'Section Break', hint: '---', icon: Minus },
 ];
@@ -120,9 +126,29 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
   const [openMenuBlockId, setOpenMenuBlockId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<{ key: string; token: number } | null>(null);
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
+  const [recentMedia, setRecentMedia] = useState<UploadedMediaAsset[]>([]);
 
   const isDirtyRef = useRef(false);
   const lastPostIdRef = useRef(post.id);
+
+  useEffect(() => {
+    if (!post.authorId) return;
+    let active = true;
+    listRecentMedia(post.authorId)
+      .then((items) => {
+        if (active) setRecentMedia(items);
+      })
+      .catch(() => {
+        // non-blocking
+      });
+    return () => {
+      active = false;
+    };
+  }, [post.authorId]);
+
+  const registerUploadedAsset = (asset: UploadedMediaAsset) => {
+    setRecentMedia((prev) => [asset, ...prev.filter((p) => p.id !== asset.id)].slice(0, 16));
+  };
 
   // Sync if switched to another post ID
   useEffect(() => {
@@ -611,7 +637,7 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
                     className="inline-flex items-center gap-1.5 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
-                    <span>Add cover image</span>
+                    <span>Add cover picture / GIF</span>
                   </button>
                   <span aria-hidden="true">·</span>
                   <span>{topic}</span>
@@ -619,10 +645,10 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
               ) : null}
 
               {showCoverDrawer && (
-                <div className="mb-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
-                  <div className="flex items-center justify-between mb-4">
+                <div className="mb-8 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-5">
+                  <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      Choose cover image or paste URL
+                      Upload a picture / GIF, pick a preset, or paste a URL
                     </span>
                     <button
                       type="button"
@@ -634,35 +660,88 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                    {COVER_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          markDirty();
-                          setCoverImageUrl(preset.url);
-                          setCustomCoverUrl(preset.url);
-                          setCoverCaption(preset.caption);
-                          setShowCoverDrawer(false);
-                        }}
-                        className={`group text-left rounded-lg overflow-hidden border transition-colors ${
-                          coverImageUrl === preset.url
-                            ? 'border-emerald-700 dark:border-emerald-500'
-                            : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
-                        }`}
-                      >
-                        <img
-                          src={preset.url}
-                          alt={preset.label}
-                          referrerPolicy="no-referrer"
-                          className="w-full aspect-[16/9] object-cover"
-                        />
-                        <div className="px-2 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 truncate">
-                          {preset.label}
-                        </div>
-                      </button>
-                    ))}
+                  <MediaUploadZone
+                    ownerId={post.authorId}
+                    compact
+                    onUploaded={(asset) => {
+                      registerUploadedAsset(asset);
+                      markDirty();
+                      setCoverImageUrl(asset.mediaRef);
+                      setCustomCoverUrl('');
+                      setShowCoverDrawer(false);
+                    }}
+                  />
+
+                  {recentMedia.length > 0 && (
+                    <div>
+                      <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                        Your Uploaded Pictures & GIFs
+                      </div>
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                        {recentMedia.slice(0, 6).map((asset) => (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() => {
+                              markDirty();
+                              setCoverImageUrl(asset.mediaRef);
+                              setCustomCoverUrl('');
+                              setShowCoverDrawer(false);
+                            }}
+                            className={`group text-left rounded-lg overflow-hidden border transition-colors ${
+                              coverImageUrl === asset.mediaRef
+                                ? 'border-emerald-700 dark:border-emerald-500'
+                                : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
+                            }`}
+                          >
+                            <img
+                              src={asset.dataUrl}
+                              alt={asset.fileName}
+                              className="w-full aspect-[16/10] object-cover"
+                            />
+                            <div className="px-1.5 py-1 text-[10px] text-zinc-600 dark:text-zinc-400 truncate">
+                              {asset.fileName}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                      Editorial Studio Presets
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {COVER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            markDirty();
+                            setCoverImageUrl(preset.url);
+                            setCustomCoverUrl(preset.url);
+                            setCoverCaption(preset.caption);
+                            setShowCoverDrawer(false);
+                          }}
+                          className={`group text-left rounded-lg overflow-hidden border transition-colors ${
+                            coverImageUrl === preset.url
+                              ? 'border-emerald-700 dark:border-emerald-500'
+                              : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600'
+                          }`}
+                        >
+                          <img
+                            src={preset.url}
+                            alt={preset.label}
+                            referrerPolicy="no-referrer"
+                            className="w-full aspect-[16/9] object-cover"
+                          />
+                          <div className="px-2 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                            {preset.label}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -670,7 +749,7 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
                       type="url"
                       value={customCoverUrl}
                       onChange={(e) => setCustomCoverUrl(e.target.value)}
-                      placeholder="https://... (custom cover image URL)"
+                      placeholder="https://... (custom cover image or GIF URL)"
                       className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-[#FAF9F6] dark:bg-zinc-950 px-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-emerald-700"
                     />
                     <button
@@ -691,10 +770,9 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
               {coverImageUrl && (
                 <figure className="mb-10 group relative">
                   <div className="relative rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800">
-                    <img
+                    <ResolvedImage
                       src={coverImageUrl}
                       alt={coverCaption || title || 'Cover'}
-                      referrerPolicy="no-referrer"
                       className="w-full aspect-[16/9] object-cover max-h-[420px]"
                     />
                     <div className="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1082,11 +1160,10 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
                         <div className="my-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
                           {block.url ? (
                             <div>
-                              <img
+                              <ResolvedImage
                                 src={block.url}
                                 alt={block.caption || 'Inserted figure'}
-                                referrerPolicy="no-referrer"
-                                className="w-full rounded-lg object-cover max-h-[420px] mb-3"
+                                className="w-full rounded-lg object-cover max-h-[460px] mb-3"
                               />
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <input
@@ -1123,16 +1200,57 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <div className="space-y-3">
+                            <div className="space-y-4">
+                              <MediaUploadZone
+                                ownerId={post.authorId}
+                                onUploaded={(asset) => {
+                                  registerUploadedAsset(asset);
+                                  updateBlock(block.id, {
+                                    url: asset.mediaRef,
+                                    caption: block.caption || '',
+                                  });
+                                }}
+                              />
+
+                              {recentMedia.length > 0 && (
+                                <div>
+                                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2">
+                                    Recent Pictures & GIFs
+                                  </div>
+                                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                                    {recentMedia.slice(0, 6).map((asset) => (
+                                      <button
+                                        key={asset.id}
+                                        type="button"
+                                        onClick={() =>
+                                          updateBlock(block.id, { url: asset.mediaRef })
+                                        }
+                                        className="rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-800 hover:border-emerald-700 text-left"
+                                      >
+                                        <img
+                                          src={asset.dataUrl}
+                                          alt={asset.fileName}
+                                          className="w-full aspect-[16/10] object-cover"
+                                        />
+                                        <div className="px-1.5 py-1 text-[10px] text-zinc-600 dark:text-zinc-400 truncate">
+                                          {asset.fileName}
+                                        </div>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
                               <div className="flex items-center gap-2">
                                 <input
                                   type="url"
                                   value={block.url || ''}
                                   onChange={(e) => updateBlock(block.id, { url: e.target.value })}
-                                  placeholder="Paste an image URL (https://...)"
+                                  placeholder="Or paste an image / GIF URL (https://...)"
                                   className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-[#FAF9F6] dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
                                 />
                               </div>
+
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 {COVER_PRESETS.map((p) => (
                                   <button
@@ -1199,6 +1317,15 @@ export const MediumEditor: React.FC<MediumEditorProps> = ({
                 >
                   <Quote className="w-3.5 h-3.5" />
                   <span>Add pull quote</span>
+                </button>
+                <span className="text-zinc-300 dark:text-zinc-700" aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => insertBlockAfter(blocks[blocks.length - 1]?.id || '', 'image')}
+                  className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>Add picture / GIF</span>
                 </button>
               </div>
             </div>

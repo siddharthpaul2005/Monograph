@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, Check, Code2, Copy, Edit3, FolderKanban, Layers } from 'lucide-react';
 import type { BlogPost, WriterProfile } from '../types/blog';
 import { postToFrontmatterMarkdown, postToPortfolioJson } from '../lib/sanitizeAndMarkdown';
+import { ResolvedImage } from './ResolvedImage';
 
 interface PortfolioFeedViewProps {
   posts: BlogPost[];
@@ -187,10 +188,9 @@ export const PortfolioFeedView: React.FC<PortfolioFeedViewProps> = ({
                     onClick={() => onReadPost(post)}
                     className="block w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800"
                   >
-                    <img
+                    <ResolvedImage
                       src={post.coverImageUrl}
                       alt={post.title}
-                      referrerPolicy="no-referrer"
                       className="w-full aspect-[16/9] object-cover hover:scale-[1.02] transition-transform duration-200"
                     />
                   </button>

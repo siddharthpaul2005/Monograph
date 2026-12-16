@@ -196,5 +196,41 @@ service cloud.firestore {
         && isSignedIn()
         && existing().authorId == request.auth.uid;
     }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll([
+          'ownerId', 'mimeType', 'fileName', 'dataUrl', 'sizeBytes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'mimeType', 'fileName', 'dataUrl', 'sizeBytes', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.mimeType is string && data.mimeType in ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 140
+        && data.dataUrl is string && data.dataUrl.size() >= 24 && data.dataUrl.size() <= 920000 && data.dataUrl[0:11] == 'data:image/'
+        && (data.sizeBytes is int || data.sizeBytes is float) && data.sizeBytes >= 1 && data.sizeBytes <= 920000
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: media ---
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(mediaId)
+        && isSignedIn()
+        && isValidMedia(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(mediaId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+    }
   }
 }
